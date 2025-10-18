@@ -4,17 +4,19 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
 
 	_ "github.com/go-sql-driver/mysql"
+	"jeannie/embeddedrules"
 )
 
 const (
 	defaultRulesRepo = "https://github.com/marceltannich/jeannie-rules"
-	rulesDir         = ".jeannie/rules" // Single rules location
+	rulesDir         = ".jeannie/rules" // Custom rules location
 )
 
 // Rule represents a detection rule
@@ -85,20 +87,20 @@ func (r *Rule) Check(rootPath string) (bool, string, bool, string, string) {
 	}
 }
 
-func (r *Rule) checkFileExists(rootPath string) (bool, string, bool) {
+func (r *Rule) checkFileExists(rootPath string) (bool, string, bool, string, string) {
 	for _, targetFile := range r.TargetFiles {
 		fullPath := filepath.Join(rootPath, targetFile)
 		if _, err := os.Stat(fullPath); err == nil {
 			// File exists - this is an issue for this check type
 			evidence := strings.ReplaceAll(r.EvidenceFormat, "${file}", targetFile)
-			return true, evidence, false
+			return true, evidence, false, "", ""
 		}
 	}
 	// File doesn't exist - return passed with custom message if provided
-	return true, "", true
+	return true, "", true, "", ""
 }
 
-func (r *Rule) checkFileExistsWithConfig(rootPath string) (bool, string, bool) {
+func (r *Rule) checkFileExistsWithConfig(rootPath string) (bool, string, bool, string, string) {
 	// Check if target files exist
 	fileExists := false
 	var existingFile string
@@ -113,7 +115,7 @@ func (r *Rule) checkFileExistsWithConfig(rootPath string) (bool, string, bool) {
 	}
 
 	if !fileExists {
-		return false, "", true
+		return false, "", true, "", ""
 	}
 
 	// Check config files for additional conditions
@@ -142,11 +144,11 @@ func (r *Rule) checkFileExistsWithConfig(rootPath string) (bool, string, bool) {
 		}
 	}
 
-	return false, "", true
+	return false, "", true, "", ""
 }
 
 // buildEvidence creates the evidence string with variable substitution
-func (r *Rule) buildEvidence(file string, configContent string) (bool, string, bool) {
+func (r *Rule) buildEvidence(file string, configContent string) (bool, string, bool, string, string) {
 	evidence := r.EvidenceFormat
 	evidence = strings.ReplaceAll(evidence, "${file}", file)
 
@@ -158,16 +160,16 @@ func (r *Rule) buildEvidence(file string, configContent string) (bool, string, b
 	}
 	evidence = strings.ReplaceAll(evidence, "${wp_cache_value}", wpCacheValue)
 
-	return true, evidence, false
+	return true, evidence, false, "", ""
 }
 
-func (r *Rule) checkDBQuery(rootPath string) (bool, string, bool) {
+func (r *Rule) checkDBQuery(rootPath string) (bool, string, bool, string, string) {
 	// Parse wp-config.php for database credentials
 	wpConfigPath := filepath.Join(rootPath, "wp-config.php")
 	content, err := os.ReadFile(wpConfigPath)
 	if err != nil {
 		// Cannot read wp-config.php - skip this check
-		return false, "", true
+		return false, "", true, "", ""
 	}
 
 	configStr := string(content)
@@ -181,7 +183,7 @@ func (r *Rule) checkDBQuery(rootPath string) (bool, string, bool) {
 
 	if dbName == "" || dbUser == "" || dbHost == "" {
 		// Missing credentials - skip this check
-		return false, "", true
+		return false, "", true, "", ""
 	}
 
 	// Default table prefix if not found
@@ -199,14 +201,14 @@ func (r *Rule) checkDBQuery(rootPath string) (bool, string, bool) {
 	db, err := sql.Open("mysql", dsn)
 	if err != nil {
 		// Cannot connect - skip this check
-		return false, "", true
+		return false, "", true, "", ""
 	}
 	defer db.Close()
 
 	// Test connection
 	if err := db.Ping(); err != nil {
 		// Connection failed - skip this check
-		return false, "", true
+		return false, "", true, "", ""
 	}
 
 	// Execute query
@@ -214,7 +216,7 @@ func (r *Rule) checkDBQuery(rootPath string) (bool, string, bool) {
 	err = db.QueryRow(query).Scan(&count)
 	if err != nil {
 		// Query failed - skip this check
-		return false, "", true
+		return false, "", true, "", ""
 	}
 
 	// Check threshold
@@ -239,12 +241,12 @@ func (r *Rule) checkDBQuery(rootPath string) (bool, string, bool) {
 			// Threshold exceeded - issue found
 			evidence := r.EvidenceFormat
 			evidence = strings.ReplaceAll(evidence, "${count}", fmt.Sprintf("%d", count))
-			return true, evidence, false
+			return true, evidence, false, "", ""
 		}
 	}
 
 	// Threshold not exceeded - pass
-	return true, "", true
+	return true, "", true, "", ""
 }
 
 // extractDefine extracts a define value from wp-config.php
@@ -271,19 +273,19 @@ func extractVariable(content, name string) string {
 	return ""
 }
 
-func (r *Rule) checkDirectoryHasFiles(rootPath string) (bool, string, bool) {
+func (r *Rule) checkDirectoryHasFiles(rootPath string) (bool, string, bool, string, string) {
 	dirPath := filepath.Join(rootPath, r.TargetDir)
 
 	// Check if directory exists
 	if _, err := os.Stat(dirPath); os.IsNotExist(err) {
 		// Directory doesn't exist - pass
-		return true, "", true
+		return true, "", true, "", ""
 	}
 
 	// Read directory contents
 	entries, err := os.ReadDir(dirPath)
 	if err != nil {
-		return true, "", true
+		return true, "", true, "", ""
 	}
 
 	// Find files matching the extensions
@@ -308,26 +310,26 @@ func (r *Rule) checkDirectoryHasFiles(rootPath string) (bool, string, bool) {
 		evidence := r.EvidenceFormat
 		evidence = strings.ReplaceAll(evidence, "${count}", fmt.Sprintf("%d", len(foundFiles)))
 		evidence = strings.ReplaceAll(evidence, "${files}", strings.Join(foundFiles, ", "))
-		return true, evidence, false
+		return true, evidence, false, "", ""
 	}
 
 	// No files found - pass
-	return true, "", true
+	return true, "", true, "", ""
 }
 
-func (r *Rule) checkDirectoryHasSubdirs(rootPath string) (bool, string, bool) {
+func (r *Rule) checkDirectoryHasSubdirs(rootPath string) (bool, string, bool, string, string) {
 	dirPath := filepath.Join(rootPath, r.TargetDir)
 
 	// Check if directory exists
 	if _, err := os.Stat(dirPath); os.IsNotExist(err) {
 		// Directory doesn't exist - pass
-		return true, "", true
+		return true, "", true, "", ""
 	}
 
 	// Read directory contents
 	entries, err := os.ReadDir(dirPath)
 	if err != nil {
-		return true, "", true
+		return true, "", true, "", ""
 	}
 
 	// Find subdirectories
@@ -343,26 +345,26 @@ func (r *Rule) checkDirectoryHasSubdirs(rootPath string) (bool, string, bool) {
 		evidence := r.EvidenceFormat
 		evidence = strings.ReplaceAll(evidence, "${count}", fmt.Sprintf("%d", len(foundDirs)))
 		evidence = strings.ReplaceAll(evidence, "${dirs}", strings.Join(foundDirs, ", "))
-		return true, evidence, false
+		return true, evidence, false, "", ""
 	}
 
 	// No subdirectories found - pass
-	return true, "", true
+	return true, "", true, "", ""
 }
 
-func (r *Rule) checkDirectoryHasContent(rootPath string) (bool, string, bool) {
+func (r *Rule) checkDirectoryHasContent(rootPath string) (bool, string, bool, string, string) {
 	dirPath := filepath.Join(rootPath, r.TargetDir)
 
 	// Check if directory exists
 	if _, err := os.Stat(dirPath); os.IsNotExist(err) {
 		// Directory doesn't exist - pass
-		return true, "", true
+		return true, "", true, "", ""
 	}
 
 	// Read directory contents
 	entries, err := os.ReadDir(dirPath)
 	if err != nil {
-		return true, "", true
+		return true, "", true, "", ""
 	}
 
 	// Find both files (matching extensions) and subdirectories
@@ -397,20 +399,20 @@ func (r *Rule) checkDirectoryHasContent(rootPath string) (bool, string, bool) {
 		items = append(items, foundDirs...)
 		evidence = strings.ReplaceAll(evidence, "${items}", strings.Join(items, ", "))
 
-		return true, evidence, false
+		return true, evidence, false, "", ""
 	}
 
 	// No content found - pass
-	return true, "", true
+	return true, "", true, "", ""
 }
 
-func (r *Rule) checkPluginActive(rootPath string) (bool, string, bool) {
+func (r *Rule) checkPluginActive(rootPath string) (bool, string, bool, string, string) {
 	pluginsDir := filepath.Join(rootPath, "wp-content", "plugins")
 
 	// Check if plugins directory exists
 	if _, err := os.Stat(pluginsDir); os.IsNotExist(err) {
 		// No plugins directory - pass
-		return true, "", true
+		return true, "", true, "", ""
 	}
 
 	// Check which plugins from the list are installed
@@ -427,17 +429,17 @@ func (r *Rule) checkPluginActive(rootPath string) (bool, string, bool) {
 		evidence := r.EvidenceFormat
 		evidence = strings.ReplaceAll(evidence, "${count}", fmt.Sprintf("%d", len(foundPlugins)))
 		evidence = strings.ReplaceAll(evidence, "${plugins}", strings.Join(foundPlugins, ", "))
-		return true, evidence, false
+		return true, evidence, false, "", ""
 	}
 
 	// No target plugins found - pass
-	return true, "", true
+	return true, "", true, "", ""
 }
 
-func (r *Rule) checkDirectoryScan(rootPath string) (bool, string, bool) {
+func (r *Rule) checkDirectoryScan(rootPath string) (bool, string, bool, string, string) {
 	// TODO: Implement directory scanning
 	// This would check for orphaned files
-	return false, "", true
+	return false, "", true, "", ""
 }
 
 // GetDefaultRulesRepo returns the default rules repository URL
@@ -528,17 +530,85 @@ func loadRulesFromDir(rulesPath string) ([]Rule, error) {
 	return rulesList, nil
 }
 
-// ListRules returns all available rules from ~/.jeannie/rules
-func ListRules() ([]Rule, error) {
-	rulesPath, err := getRulesDir()
+// loadEmbeddedRules loads rules from the embedded ruleset directory
+func loadEmbeddedRules() ([]Rule, error) {
+	var rulesList []Rule
+
+	// Walk through embedded rules directory
+	err := fs.WalkDir(embeddedrules.FS, "ruleset", func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+
+		// Look for rule.json files
+		if !d.IsDir() && strings.HasSuffix(d.Name(), "rule.json") {
+			data, err := embeddedrules.FS.ReadFile(path)
+			if err != nil {
+				return err
+			}
+
+			var rule Rule
+			if err := json.Unmarshal(data, &rule); err != nil {
+				return err
+			}
+
+			rulesList = append(rulesList, rule)
+		}
+
+		return nil
+	})
+
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("failed to load embedded rules: %w", err)
 	}
 
-	return loadRulesFromDir(rulesPath)
+	return rulesList, nil
 }
 
-// LoadRules loads all rules for scanning
+// ListRules returns all available rules (embedded + custom from ~/.jeannie/rules)
+func ListRules() ([]Rule, error) {
+	// First load embedded rules
+	embeddedRulesList, err := loadEmbeddedRules()
+	if err != nil {
+		return nil, fmt.Errorf("failed to load embedded rules: %w", err)
+	}
+
+	// Then try to load custom rules from ~/.jeannie/rules
+	rulesPath, err := getRulesDir()
+	if err != nil {
+		// If we can't get the custom rules dir, just return embedded rules
+		return embeddedRulesList, nil
+	}
+
+	customRules, err := loadRulesFromDir(rulesPath)
+	if err != nil {
+		// If custom rules fail to load, just return embedded rules
+		return embeddedRulesList, nil
+	}
+
+	// Merge custom rules with embedded rules (custom rules override embedded ones with same ID)
+	rulesMap := make(map[string]Rule)
+
+	// First add embedded rules
+	for _, rule := range embeddedRulesList {
+		rulesMap[rule.ID] = rule
+	}
+
+	// Then override with custom rules
+	for _, rule := range customRules {
+		rulesMap[rule.ID] = rule
+	}
+
+	// Convert map back to slice
+	var allRules []Rule
+	for _, rule := range rulesMap {
+		allRules = append(allRules, rule)
+	}
+
+	return allRules, nil
+}
+
+// LoadRules loads all rules for scanning (embedded + custom)
 func LoadRules() ([]Rule, error) {
 	return ListRules()
 }

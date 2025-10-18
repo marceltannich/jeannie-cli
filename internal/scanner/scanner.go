@@ -55,12 +55,22 @@ func Scan(path string) ([]ScanResult, error) {
 
 	// Apply each rule (rules can check files, DB, config, etc.)
 	for _, rule := range rulesList {
-		_, evidence, passed := rule.Check(path)
+		_, evidence, passed, customDesc, customSeverity := rule.Check(path)
 
 		// Use passed message if check passed and custom message is set
 		description := rule.Description
 		if passed && rule.PassedMessage != "" {
 			description = rule.PassedMessage
+		}
+		// Override with custom description if provided
+		if customDesc != "" {
+			description = customDesc
+		}
+
+		// Use custom severity if provided, otherwise use rule's default severity
+		severity := rule.Severity
+		if customSeverity != "" {
+			severity = customSeverity
 		}
 
 		// Always include the result to show complete status
@@ -69,7 +79,7 @@ func Scan(path string) ([]ScanResult, error) {
 			Description: description,
 			Evidence:    evidence,
 			Fix:         rule.Fix,
-			Severity:    rule.Severity,
+			Severity:    severity,
 			Passed:      passed,
 		})
 	}

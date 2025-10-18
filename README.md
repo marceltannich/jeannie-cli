@@ -7,8 +7,9 @@ A TUI (Terminal User Interface) application built with Go and Bubble Tea to help
 ## Features
 
 - **Interactive Menu**: Beautiful, easy-to-navigate menu system for all commands
-- **Debug Analysis**: Run diagnostic checks using customizable rules
-- **Rules Management**: Pull and manage detection rules from GitHub repositories
+- **Debug Analysis**: Run diagnostic checks using built-in rules
+- **Embedded Rules**: 6 default rules included in the binary - no setup required
+- **Rules Management**: Optionally add custom rules from GitHub repositories
 - **Beautiful TUI**: Clean and intuitive terminal interface powered by Bubble Tea
 
 ## Quick Start
@@ -70,7 +71,7 @@ curl -sSL https://raw.githubusercontent.com/marceltannich/jeannie-cli/main/insta
 This will:
 - Download the latest binary for your OS/architecture
 - Install to `/usr/local/bin` or `~/.jeannie/bin`
-- Pull default rules from the rules repository
+- Default rules are already embedded in the binary - ready to use!
 
 ### Manual Installation
 
@@ -107,19 +108,28 @@ export JEANNIE_RULES_REPO="https://github.com/marceltannich/jeannie-rules"
 
 ## Rules Management
 
-Rules are stored in `~/.jeannie/rules`. On installation, default rules are automatically pulled.
+**Default Rules (Embedded)**
 
-To update or change rules:
+Jeannie comes with 6 default rules embedded directly in the binary:
+- Caching plugin detection
+- Advanced cache dropin detection
+- Object cache dropin detection
+- High autoload entries check
+- MU-plugins detection
+- Debug log exposure check
+
+**No setup required** - these rules work immediately after installation!
+
+**Custom Rules (Optional)**
+
+You can optionally add custom rules to extend Jeannie's capabilities:
 
 ```bash
-# Pull/update rules from default repository
-jeannie-cli rules pull
-
-# Pull rules from a custom repository
+# Pull custom rules from a repository (feature coming soon)
 jeannie-cli rules pull https://github.com/your-team/custom-wp-rules
 ```
 
-The `rules pull` command overwrites existing rules with the new set.
+Custom rules are stored in `~/.jeannie/rules` and will be merged with embedded rules. If a custom rule has the same ID as an embedded rule, the custom version takes precedence.
 
 ### Rule Format
 
@@ -145,14 +155,22 @@ jeannie/
 ├── main.go                 # Entry point
 ├── cmd/                    # CLI commands
 │   ├── root.go            # Root command
+│   ├── check.go           # Check command
 │   ├── scan.go            # Scan command
 │   └── rules.go           # Rules commands
+├── embeddedrules/         # Embedded ruleset
+│   └── ruleset/           # Default rules (embedded in binary)
+│       ├── caching/
+│       ├── database/
+│       ├── plugins/
+│       └── security/
 ├── internal/
 │   ├── scanner/           # Scanning logic
 │   │   └── scanner.go
 │   ├── rules/             # Rules management
 │   │   └── rules.go
 │   └── tui/               # TUI components
+│       ├── check_results.go
 │       ├── scan_results.go
 │       ├── rules_list.go
 │       └── rules_pull.go

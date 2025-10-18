@@ -34,7 +34,3 @@ var checkCmd = &cobra.Command{
 		return nil
 	},
 }
-
-func init() {
-	rootCmd.AddCommand(checkCmd)
-}
