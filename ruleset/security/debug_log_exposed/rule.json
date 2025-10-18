@@ -1,0 +1,11 @@
+{
+  "id": "security/debug_log_exposed",
+  "name": "Debug Log Exposed",
+  "description": "wp-content/debug.log is publicly accessible. Ensure you don't expose your logs to public, so better check on production too",
+  "passed_message": "No debug.log file found",
+  "severity": "critical",
+  "fix": "move debug.log outside web root or add .htaccess protection",
+  "check_type": "file_exists",
+  "target_files": ["wp-content/debug.log"],
+  "evidence_format": "path=${file}"
+}

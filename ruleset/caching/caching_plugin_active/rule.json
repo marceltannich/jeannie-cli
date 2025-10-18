@@ -1,0 +1,30 @@
+{
+  "id": "caching/caching_plugin_active",
+  "name": "Caching Plugin Detected",
+  "description": "Caching plugin found - verify caching is working correctly and not causing issues",
+  "passed_message": "No caching plugins detected",
+  "severity": "info",
+  "fix": "if frontend issues occur, temporarily disable caching to test",
+  "check_type": "plugin_active",
+  "plugin_slugs": [
+    "jetpack",
+    "litespeed-cache",
+    "w3-total-cache",
+    "wp-optimize",
+    "wp-super-cache",
+    "wp-fastest-cache",
+    "redis-cache",
+    "autoptimize",
+    "cache-enabler",
+    "comet-cache",
+    "wp-rocket",
+    "sg-cachepress",
+    "breeze",
+    "swift-performance-lite",
+    "clearfy",
+    "hyper-cache",
+    "cachify",
+    "simple-cache"
+  ],
+  "evidence_format": "found ${count} caching plugin(s): ${plugins}"
+}

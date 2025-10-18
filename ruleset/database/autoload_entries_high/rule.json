@@ -1,0 +1,15 @@
+{
+  "id": "database/autoload_entries_high",
+  "name": "wp_options autoload check",
+  "description": "DB table wp_options has excessive autoloaded entries",
+  "passed_message": "wp_options autoload entries within normal range",
+  "severity": "warning",
+  "fix": "review and disable autoload for unnecessary options using a plugin like Query Monitor",
+  "check_type": "db_query",
+  "query": "SELECT COUNT(*) as count FROM wp_options WHERE autoload = 'yes'",
+  "threshold": {
+    "operator": ">",
+    "value": 1000
+  },
+  "evidence_format": "DB table wp_options has ${count} autoloaded entries"
+}

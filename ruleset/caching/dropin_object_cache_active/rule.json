@@ -1,0 +1,11 @@
+{
+  "id": "caching/dropin_object_cache_active",
+  "name": "object-cache.php drop-in found",
+  "description": "Persistent object caching is active - verify backend (Redis/Memcached) is running properly",
+  "passed_message": "No Dropin object-cache.php found",
+  "severity": "warning",
+  "fix": "if issues occur, verify cache backend connection or temporarily rename the file to test",
+  "check_type": "file_exists",
+  "target_files": ["wp-content/object-cache.php"],
+  "evidence_format": "found ${file}"
+}

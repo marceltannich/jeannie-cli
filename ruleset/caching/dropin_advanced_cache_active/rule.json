@@ -1,0 +1,11 @@
+{
+  "id": "caching/dropin_advanced_cache_active",
+  "name": "advanced-cache.php drop-in found",
+  "description": "Watch out: There is a dropin present. If something on the frontend is odd, remove it as test even if caching is deactivated",
+  "passed_message": "No Dropin advanced-cache.php found",
+  "severity": "warning",
+  "fix": "rename or delete wp-content/advanced-cache.php temporarily to test",
+  "check_type": "file_exists",
+  "target_files": ["wp-content/advanced-cache.php"],
+  "evidence_format": "found ${file}"
+}

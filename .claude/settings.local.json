@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(/usr/local/go/bin/go build:*)",
+      "Bash(./jeannie-cli version:*)",
+      "Bash(sudo cp:*)"
+    ],
+    "deny": [],
+    "ask": []
+  }
+}

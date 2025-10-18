@@ -1,0 +1,12 @@
+{
+  "id": "plugins/mu_plugins_present",
+  "name": "MU-Plugins Directory Has Content",
+  "description": "Must-use plugins found - these load automatically on every request",
+  "passed_message": "No MU-plugins found",
+  "severity": "warning",
+  "fix": "review mu-plugins to ensure they are needed and not causing conflicts",
+  "check_type": "directory_has_content",
+  "target_directory": "wp-content/mu-plugins",
+  "file_extensions": [".php"],
+  "evidence_format": "found ${count} item(s): ${items}"
+}
